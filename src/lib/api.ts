@@ -1,6 +1,6 @@
 import type {
   HealthResponse, ToolInfo, GraphStats, ToolResponse, GraphData,
-  SubGraph, GortexNode, GraphChangeEvent, IndexHealth,
+  SubGraph, GortexNode, GraphChangeEvent, IndexHealth, ConstellationSnapshot, Graph3DSnapshot,
 } from './types'
 import type {
   Repo, Process, Contract, Caveat, Activity, Guard, Community,
@@ -106,6 +106,16 @@ export const api = {
   },
 
   // --- Brief graph dump (force-directed rendering) ---
+  graph3D: async (query: string, signal: AbortSignal): Promise<Graph3DSnapshot> => {
+    const response = await serverFetch('/v1/graph/3d' + (query ? '?' + query : ''), { signal })
+    return { ...await response.json(), stale: response.headers.get('X-Gortex-Snapshot-Stale') === 'true' }
+  },
+  constellation: async (query: string, signal: AbortSignal): Promise<ConstellationSnapshot> => {
+    const res = await serverFetch(`/v1/graph/constellation${query ? `?${query}` : ''}`, { signal })
+    const snapshot = await res.json() as Omit<ConstellationSnapshot, 'stale'>
+    return { ...snapshot, stale: res.headers.get('X-Gortex-Snapshot-Stale') === 'true' }
+  },
+
   getGraph: async (opts?: { project?: string; repo?: string }): Promise<GraphData> => {
     const qs = new URLSearchParams()
     if (opts?.project) qs.set('project', opts.project)

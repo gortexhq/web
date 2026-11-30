@@ -2,27 +2,27 @@
 
 import { useEffect, useState } from 'react'
 import type { Repo } from '@/lib/schema'
-import type { GraphData } from '@/lib/types'
+import type { Graph3DMode, Graph3DSnapshot } from '@/lib/types'
+import { EmptyState } from './three-common'
 import { ThreeDStrata } from './Strata'
 import { ThreeDGalaxies } from './Galaxies'
 import { ThreeDCity } from './City'
 import { ThreeDThumb } from './ThreeDThumb'
 
-export type ThreeDMode = 'strata' | 'galaxies' | 'city'
+export type ThreeDMode = Graph3DMode
 
 const MODES: { id: ThreeDMode; label: string; hint: string }[] = [
-  { id: 'galaxies', label: 'Galaxies', hint: 'Force-graph w/ perspective depth' },
+  { id: 'galaxies', label: 'Galaxies', hint: 'Repository clusters · links between symbols' },
   { id: 'strata',   label: 'Strata',   hint: 'Repos as planes · cross-repo rain' },
-  { id: 'city',     label: 'City',     hint: 'Buildings = symbols · skybridges = contracts' },
+  { id: 'city',     label: 'City',     hint: 'Buildings = symbols · skybridges = cross-repo calls' },
 ]
 
 export function Graph3D({
-  graph, repos, filterRepos, filterKinds,
+  graph, repos, loading,
 }: {
-  graph: GraphData | null
+  graph: Graph3DSnapshot | null
   repos: Repo[]
-  filterRepos: Set<string>
-  filterKinds: Set<string>
+  loading: boolean
 }) {
   const [sub, setSub] = useState<ThreeDMode>('galaxies')
 
@@ -31,11 +31,14 @@ export function Graph3D({
     if (stored && MODES.some((m) => m.id === stored)) setSub(stored)
   }, [])
 
-  useEffect(() => {
-    localStorage.setItem('gortex:3d', sub)
-  }, [sub])
+  const setMode = (mode: ThreeDMode) => {
+    setSub(mode)
+    localStorage.setItem('gortex:3d', mode)
+  }
 
   const mode = MODES.find((m) => m.id === sub) ?? MODES[0]
+  const scene = graph?.[sub]
+  const count = scene?.groups.reduce((sum, group) => sum + group.points.length, 0) ?? 0
 
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
@@ -47,7 +50,8 @@ export function Graph3D({
               key={m.id}
               type="button"
               className={`threeD-chip ${sub === m.id ? 'active' : ''}`}
-              onClick={() => setSub(m.id)}
+              aria-pressed={sub === m.id}
+              onClick={() => setMode(m.id)}
             >
               <ThreeDThumb mode={m.id} />
               <div className="threeD-chip-label">{m.label}</div>
@@ -55,11 +59,14 @@ export function Graph3D({
           ))}
         </div>
         <div className="threeD-picker-hint">{mode.hint}</div>
+        {scene && <div className="threeD-picker-hint">{count.toLocaleString()} symbols · {scene.edges.length.toLocaleString()} links in preview</div>}
       </div>
       <div style={{ width: '100%', height: '100%' }}>
-        {sub === 'strata'   && <ThreeDStrata   graph={graph} repos={repos} filterRepos={filterRepos} filterKinds={filterKinds} />}
-        {sub === 'galaxies' && <ThreeDGalaxies graph={graph} repos={repos} filterRepos={filterRepos} filterKinds={filterKinds} />}
-        {sub === 'city'     && <ThreeDCity     graph={graph} repos={repos} filterRepos={filterRepos} filterKinds={filterKinds} />}
+        {!graph || !count
+          ? <EmptyState message={loading ? 'Loading 3D preview…' : 'No symbols in this preview.'} />
+          : sub === 'strata' ? <ThreeDStrata graph={graph} repos={repos} />
+          : sub === 'city' ? <ThreeDCity graph={graph} repos={repos} />
+          : <ThreeDGalaxies graph={graph} repos={repos} />}
       </div>
     </div>
   )

@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { type ThreeEvent, useThree } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
@@ -36,12 +36,6 @@ export function normalizeCssColor(raw: string, fallback = '#9ece6a'): string {
   const out = /^rgba?\(/.test(resolved) ? resolved : fallback
   _cssCache.set(raw, out)
   return out
-}
-
-export function hashStr(s: string): number {
-  let h = 2166136261 >>> 0
-  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0 }
-  return h
 }
 
 // Sets the raycaster Points threshold once per Canvas. Default (1.0) is too
@@ -130,6 +124,9 @@ export function PointsCloud({
     fragmentShader: POINT_FRAG,
   }), [sizeAttenuation, opacity])
 
+  useEffect(() => () => geom.dispose(), [geom])
+  useEffect(() => () => material.dispose(), [material])
+
   if (nodes.length === 0) return null
   return (
     <points onClick={onClick}>
@@ -170,6 +167,8 @@ export function LineSegs({
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
     return g
   }, [segments])
+
+  useEffect(() => () => geom.dispose(), [geom])
 
   if (segments.length === 0) return null
   return (

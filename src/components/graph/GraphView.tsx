@@ -1,15 +1,23 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import dynamic from 'next/dynamic'
 import { Icon } from '@/components/primitives/Icon'
 import { CaveatBadge } from '@/components/primitives/Caveat'
 import { useTweaks } from '@/lib/tweaks'
-import { useDashboard, useRepos, useGraph } from '@/lib/hooks'
+import { useDashboard, useRepos } from '@/lib/hooks'
 import { GraphConstellation } from './views/Constellation'
-import { Graph3D } from './views/Graph3D'
+import { useConstellation, useGraph3D } from '@/lib/use-graph-preview'
 import type { Repo, KindCount } from '@/lib/schema'
 
+const Graph3D = dynamic(() => import('./views/Graph3D').then(m => m.Graph3D), { ssr: false })
+
 type Mode = 'constellation' | '3d'
+const EMPTY_REPOS: Repo[] = []
+
+function repoPrefix(r: Repo) {
+  return r.owner ? r.owner + '/' + r.id : r.id
+}
 
 function RepoFilterPanel({
   repos,
@@ -41,14 +49,14 @@ function RepoFilterPanel({
           <div key={r.id + ':' + r.owner} className="hstack" style={{ gap: 8, padding: '3px 0' }}>
             <input
               type="checkbox"
-              checked={filtered.has(r.id)}
-              onChange={() => onToggle(r.id)}
+              checked={filtered.has(repoPrefix(r))}
+              onChange={() => onToggle(repoPrefix(r))}
               aria-label={`Toggle ${r.id}`}
             />
             <span className="swatch" style={{ background: r.color }} />
             <span className="mono" style={{ fontSize: 11.5, flex: 1 }}>{r.id}</span>
             <span className="mono faint" style={{ fontSize: 10.5 }}>{r.nodes}</span>
-            <button type="button" className="btn small ghost" onClick={() => onOnly(r.id)} style={{ padding: '0 4px' }}>
+            <button type="button" className="btn small ghost" onClick={() => onOnly(repoPrefix(r))} style={{ padding: '0 4px' }}>
               only
             </button>
           </div>
@@ -100,42 +108,38 @@ export function GraphView() {
   const showMinimap = useTweaks((s) => s.showMinimap)
   const { data: repos, loading, error } = useRepos()
   const { data: dash } = useDashboard()
-  const { data: graph, loading: graphLoading, error: graphError } = useGraph()
   const [mode, setMode] = useState<Mode>('constellation')
-  const [filtered, setFiltered] = useState<Set<string>>(new Set())
-  const [filterKinds, setFilterKinds] = useState<Set<string>>(new Set())
-
-  useEffect(() => {
-    if (repos && filtered.size === 0) {
-      setFiltered(new Set(repos.map((r) => r.id)))
-    }
-  }, [repos, filtered.size])
-
-  // Default kinds: everything except `file`. File nodes inflate the graph
-  // without adding useful topology, so they start off; user can opt in.
-  useEffect(() => {
-    if (dash?.kinds && filterKinds.size === 0) {
-      setFilterKinds(new Set(dash.kinds.filter((k) => k.name !== 'file').map((k) => k.name)))
-    }
-  }, [dash?.kinds, filterKinds.size])
-
+  const [repoSelection, setRepoSelection] = useState<Set<string> | null>(null)
+  const [kindSelection, setKindSelection] = useState<Set<string> | null>(null)
+  const repoList = repos ?? EMPTY_REPOS
+  const kinds = dash?.kinds ?? []
+  const filtered = repoSelection ?? new Set(repoList.map(repoPrefix))
+  const filterKinds = kindSelection ?? new Set(kinds.filter(k => k.name !== 'file').map(k => k.name))
+  const query = new URLSearchParams()
+  if (repoSelection !== null) {
+    for (const prefix of [...repoSelection].sort()) query.append('repo', prefix)
+  }
+  if (kindSelection !== null) for (const kind of [...kindSelection].sort()) query.append('kind', kind)
+  const empty = repoSelection?.size === 0 || kindSelection?.size === 0
+  const preview2D = useConstellation(query.toString(), mode === 'constellation' && !empty)
+  const preview3D = useGraph3D(query.toString(), mode === '3d' && !empty)
+  const preview = mode === 'constellation' ? preview2D : preview3D
+  const graphError = empty ? null : preview.error
+  const refreshing = preview.loading || preview.data?.stale || graphError ? ' · refreshing preview' : ''
+  const corpusCounts = (nodes: number, edges: number) => `${nodes.toLocaleString()} nodes · ${edges.toLocaleString()} edges`
   const toggle = (id: string) => {
     const n = new Set(filtered)
     if (n.has(id)) n.delete(id)
     else n.add(id)
-    setFiltered(n)
+    setRepoSelection(n)
   }
-  const only = (id: string) => setFiltered(new Set([id]))
+  const only = (id: string) => setRepoSelection(new Set([id]))
   const toggleKind = (kind: string) => {
     const n = new Set(filterKinds)
     if (n.has(kind)) n.delete(kind)
     else n.add(kind)
-    setFilterKinds(n)
+    setKindSelection(n)
   }
-
-  const repoList = repos ?? []
-  const visibleRepos = repoList.filter((r) => !filtered.size || filtered.has(r.id))
-  const kinds = dash?.kinds ?? []
 
   return (
     <>
@@ -143,15 +147,19 @@ export function GraphView() {
         <div>
           <h1>Graph explorer</h1>
           <div className="sub">
-            {loading || graphLoading
-              ? 'Loading graph…'
-              : `${filtered.size} of ${repoList.length} repos · ${(graph?.nodes.length ?? dash?.stats.total_nodes ?? 0).toLocaleString()} nodes · ${(graph?.edges.length ?? dash?.stats.total_edges ?? 0).toLocaleString()} edges`}
+            {!empty && mode === 'constellation' && preview2D.data
+              ? `${preview2D.data.nodes.length.toLocaleString()} of ${preview2D.data.total_nodes.toLocaleString()} nodes · ${preview2D.data.edges.length.toLocaleString()} of ${preview2D.data.total_edges.toLocaleString()} edges${refreshing}`
+              : !empty && mode === '3d' && preview3D.data
+                ? corpusCounts(preview3D.data.total_nodes, preview3D.data.total_edges) + ' · 3D preview' + refreshing
+                : !empty && (loading || preview.loading)
+                  ? 'Loading graph…'
+                  : `${filtered.size} of ${repoList.length} repos · ${corpusCounts(dash?.stats.total_nodes ?? 0, dash?.stats.total_edges ?? 0)}`}
           </div>
         </div>
       </div>
       {(error || graphError) && (
         <div style={{ padding: 22, color: 'var(--danger)', fontSize: 13 }}>
-          Failed to load graph: {error ?? graphError}
+          {!empty && preview.data ? 'Showing previous preview while reconnecting' : 'Failed to load graph'}: {error ?? graphError}
         </div>
       )}
       <div className="graph-wrap">
@@ -179,17 +187,10 @@ export function GraphView() {
           </div>
 
           <div style={{ width: '100%', height: '100%' }}>
-            {mode === 'constellation' && (
-              <GraphConstellation
-                graph={graph} repos={repoList}
-                filterRepos={filtered} filterKinds={filterKinds}
-              />
-            )}
-            {mode === '3d' && (
-              <Graph3D
-                graph={graph} repos={repoList}
-                filterRepos={filtered} filterKinds={filterKinds}
-              />
+            {mode === 'constellation' && !empty && <GraphConstellation graph={preview2D.data} repos={repoList} />}
+            {empty && <p style={{ padding: 18 }}>No repositories or node kinds selected.</p>}
+            {mode === '3d' && !empty && (
+              <Graph3D graph={preview3D.data} repos={repoList} loading={preview3D.loading} />
             )}
           </div>
 
