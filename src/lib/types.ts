@@ -65,6 +65,43 @@ export interface SubGraph {
   truncated: boolean
 }
 
+export interface GraphPreviewNode {
+  id: string
+  name: string
+  kind: string
+  file_path?: string
+  repo_prefix?: string
+  start_line?: number
+  degree: number
+}
+
+export type ConstellationNode = GraphPreviewNode & {
+  x: number
+  y: number
+}
+
+export interface ConstellationSnapshot {
+  nodes: ConstellationNode[]
+  edges: [number, number, number][]
+  total_nodes: number
+  total_edges: number
+  stale: boolean
+}
+
+export type Graph3DMode = 'galaxies' | 'strata' | 'city'
+export type Graph3DPoint = [node: number, x: number, y: number, z: number, hot: number]
+export type Graph3DEdge = [from: number, to: number, flags: number]
+export type Graph3DScene = {
+  groups: { repo: string; origin: [number, number, number]; points: Graph3DPoint[] }[]
+  edges: Graph3DEdge[]
+}
+export type Graph3DSnapshot = Record<Graph3DMode, Graph3DScene> & {
+  nodes: GraphPreviewNode[]
+  total_nodes: number
+  total_edges: number
+  stale: boolean
+}
+
 export interface GraphData {
   nodes: GortexNode[]
   edges: GortexEdge[]
