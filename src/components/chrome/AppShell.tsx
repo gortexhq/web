@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import { Topbar } from './Topbar'
+import { LiveIndex } from './LiveIndex'
 import { SideRail } from './SideRail'
 import { StatusBar } from './StatusBar'
 import { TweaksPanel } from './Tweaks'
@@ -22,6 +23,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="app" data-layout={layout}>
+      <LiveIndex />
       <Topbar />
       <div className="body">
         <SideRail />
