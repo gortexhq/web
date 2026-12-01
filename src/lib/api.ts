@@ -132,14 +132,16 @@ export const api = {
   },
 
   // Fetches the full step list + files for a single process. Uses the
-  // `get_processes` MCP tool with the `id` parameter so the response
-  // includes every step's node ID — list endpoints deliberately omit
-  // these to keep the summary light.
+  // `analyze` MCP tool (kind: "processes") with the `id` option and
+  // JSON output so the response includes every step's node ID — list
+  // endpoints deliberately omit these to keep the summary light.
   processDetail: async (id: string): Promise<ProcessDetail | null> => {
     if (!id) return null
-    try {
-      return await callToolJSON<ProcessDetail>('get_processes', { id })
-    } catch { return null }
+    return callToolJSON<ProcessDetail>('analyze', {
+      kind: 'processes',
+      options: { id },
+      output: { format: 'json' },
+    })
   },
 
   contracts: async (): Promise<{ contracts: Contract[] }> => {
