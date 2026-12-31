@@ -13,7 +13,7 @@ help:
 	@echo "  dev        — run Next.js dev server on :3000"
 	@echo "  build      — production build (next build)"
 	@echo "  start      — serve the production build"
-	@echo "  lint       — next lint"
+	@echo "  lint       — ESLint (Next.js Core Web Vitals)"
 	@echo "  typecheck  — tsc --noEmit"
 	@echo "  check      — typecheck + lint + build (same as CI)"
 	@echo "  clean      — remove .next and build artifacts"
