@@ -68,6 +68,11 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and the
 [Code of Conduct](CODE_OF_CONDUCT.md). Security issues: see
 [SECURITY.md](SECURITY.md).
 
+## Support Gortex
+
+[Sponsor Gortex on GitHub](https://github.com/sponsors/zzet?metadata_campaign=gortex_web_readme)
+to help cover the machines we use to benchmark large repository graphs.
+
 ## License
 
 See [LICENSE.md](LICENSE.md). Source-available under a PolyForm-based
