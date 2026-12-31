@@ -37,7 +37,7 @@ const SCOPE_FILTERS: { value: ScopeFilter; label: string }[] = [
 
 export function ContractsView() {
   const { data, loading, error, refetch } = useContracts()
-  const contracts = data ?? []
+  const contracts = useMemo(() => data ?? [], [data])
   const { data: validation, refetch: refetchValidation } = useContractValidation()
 
   const [scope, setScope] = useState<ScopeFilter>('all')

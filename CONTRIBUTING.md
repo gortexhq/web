@@ -29,7 +29,7 @@ Open [http://localhost:3000](http://localhost:3000).
 ```bash
 npm run dev         # Next.js dev server with HMR
 npm run typecheck   # tsc --noEmit
-npm run lint        # next lint
+npm run lint        # ESLint (Next.js Core Web Vitals)
 npm run build       # production build — CI runs this
 make check          # typecheck + lint + build (same as CI)
 ```

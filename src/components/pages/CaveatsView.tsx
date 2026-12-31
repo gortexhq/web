@@ -24,7 +24,7 @@ export function CaveatsView() {
   const setSym = useInspector((s) => s.setSym)
   const [tab, setTab] = useState<Tab>('all')
   const [scope, setScope] = useState<CodeScope>('yours')
-  const all = data ?? []
+  const all = useMemo(() => data ?? [], [data])
   const counts = useMemo(() => {
     const c = { yours: 0, tests: 0, deps: 0 }
     for (const cav of all) c[scopeOf(cav.symbol)]++
